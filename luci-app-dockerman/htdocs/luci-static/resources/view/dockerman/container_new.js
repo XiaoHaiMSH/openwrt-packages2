@@ -1528,6 +1528,8 @@ return dm2.dv.extend({
 				const tmpfs = get('tmpfs');
 				const sysctl = get('sysctl');
 				const log_opt = get('log_opt');
+				const shmRaw = get('shm_size');
+				const ulimits = parseUlimits(get('ulimit'));
 
 				const createBody = {
 					Hostname: get('hostname'),
@@ -1553,7 +1555,7 @@ return dm2.dv.extend({
 						AutoRemove: toBool(get('auto_remove')),
 						CgroupnsMode: get('cgroupns') || undefined,
 						PidMode: get('pid') || undefined,
-						ShmSize: shmRaw ? view.parseMemory(String(shmRaw).trim()) : undefined,
+						ShmSize: (shmRaw && SHM_PATTERN.test(String(shmRaw).trim())) ? view.parseMemory(String(shmRaw).trim()) : undefined,
 						Ulimits: ulimits.list.length ? ulimits.list : undefined,
 						Init: toBool(get('init')) || undefined,
 						ReadonlyRootfs: toBool(get('read_only')) || undefined,
@@ -1723,11 +1725,9 @@ return dm2.dv.extend({
 				if (!name)
 					return Promise.reject(new Error(_('No name specified.')));
 
-				const shmRaw = get('shm_size');
 				if (shmRaw && !SHM_PATTERN.test(String(shmRaw).trim()))
 					return Promise.reject(new Error(_('Invalid shared memory size "%s": use a number with an optional unit (b, k, m or g).').format(shmRaw)));
 
-				const ulimits = parseUlimits(get('ulimit'));
 				if (ulimits.bad.length)
 					return Promise.reject(new Error(_('Invalid ulimit "%s": use name=soft[:hard], for example nofile=65536:65536.').format(ulimits.bad[0])));
 
