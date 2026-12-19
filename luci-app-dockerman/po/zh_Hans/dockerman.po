@@ -2722,6 +2722,9 @@ msgstr "变量 “%s” 没有值，已跳过。"
 msgid "Port mapping \"%s\" was skipped: %s."
 msgstr "端口映射 “%s” 已跳过：%s。"
 
+msgid "A seccomp profile file cannot be read here: \"%s\" was skipped."
+msgstr "此处无法读取 seccomp 配置文件：“%s” 已跳过。"
+
 msgid "Log driver \"%s\" is not available in this form and was ignored."
 msgstr "日志驱动 “%s” 在此表单中不可用，已忽略。"
 
@@ -2758,26 +2761,11 @@ msgstr "命令中含有 shell 变量或命令替换（$VAR、$(...)），不会�
 msgid "Mount options that this form does not offer were dropped: %s."
 msgstr "此表单不提供的挂载选项已被丢弃：%s。"
 
-msgid "Fill in this form from an existing \"docker run\" or \"docker create\" command line"
-msgstr "根据已有的 “docker run” 或 “docker create” 命令行填写此表单"
+msgid "Parse CLI"
+msgstr "解析 CLI"
 
-msgid "Import from docker run command"
-msgstr "从 docker run 命令导入"
-
-msgid "Paste a \"docker run\" or \"docker create\" command. The values found in it replace the current content of the form."
-msgstr "粘贴 “docker run” 或 “docker create” 命令。命令中的值将替换表单当前的内容。"
-
-msgid "The form was filled in from the command."
-msgstr "已根据命令填写表单。"
-
-msgid "The form was filled in from the command. Please check the following points:"
-msgstr "已根据命令填写表单，请检查以下几点："
-
-msgid "Options that this form does not support and that were ignored:"
-msgstr "此表单不支持而被忽略的选项："
-
-msgid "A seccomp profile file cannot be read here: \"%s\" was skipped."
-msgstr "此处无法读取 seccomp 配置文件：“%s” 已跳过。"
+msgid "docker run command"
+msgstr "docker run 命令"
 
 msgid "Entrypoint(--entrypoint)"
 msgstr "入口点(--entrypoint)"
@@ -2821,5 +2809,77 @@ msgstr "自动删除(--rm)"
 msgid "Delete the container as soon as it stops. Cannot be combined with a restart policy"
 msgstr "容器一旦停止就自动删除。不能与重启策略同时使用"
 
+msgid "Import from docker run command"
+msgstr "从 docker run 命令导入"
+
+msgid "Paste a \"docker run\" or \"docker create\" command. The values found in it replace the current content of the form."
+msgstr "粘贴 “docker run” 或 “docker create” 命令。命令中的值将替换表单当前的内容。"
+
+msgid "The form was filled in from the command."
+msgstr "已根据命令填写表单。"
+
+msgid "The form was filled in from the command. Please check the following points:"
+msgstr "已根据命令填写表单，请检查以下几点："
+
+msgid "Options that this form does not support and that were ignored:"
+msgstr "此表单不支持而被忽略的选项："
+
 msgid "Auto remove cannot be combined with a restart policy: set the restart policy to \"No\"."
 msgstr "自动删除不能与重启策略同时使用：请将重启策略设为“不”。"
+
+msgid "Cgroup namespace(--cgroupns)"
+msgstr "Cgroup 命名空间(--cgroupns)"
+
+msgid "Cgroup namespace mode of the container. \"host\" gives access to the cgroup hierarchy of the host"
+msgstr "容器的 Cgroup 命名空间模式。“host” 可访问宿主机的 cgroup 层级"
+
+msgid "PID namespace(--pid)"
+msgstr "PID 命名空间(--pid)"
+
+msgid "\"host\" shares the process ID namespace of the host with the container"
+msgstr "“host” 表示与容器共享宿主机的进程 ID 命名空间"
+
+msgid "Cgroup namespace mode \"%s\" is not supported by this form."
+msgstr "此表单不支持 Cgroup 命名空间模式 “%s”。"
+
+msgid "PID namespace mode \"%s\" is not supported by this form: only \"host\" is."
+msgstr "此表单不支持 PID 命名空间模式 “%s”：仅支持 “host”。"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "Shared memory size(--shm-size)"
+msgstr "共享内存大小(--shm-size)"
+
+msgid "Size of /dev/shm (format: <number>[<unit>], unit can be b, k, m or g). Docker's default is 64m"
+msgstr "/dev/shm 的大小（格式：<数字>[<单位>]，单位可为 b、k、m 或 g）。Docker 默认为 64m"
+
+msgid "Invalid shared memory size \"%s\": use a number with an optional unit (b, k, m or g)."
+msgstr "共享内存大小 “%s” 无效：请使用数字加可选单位（b、k、m 或 g）。"
+
+msgid "Ulimits(--ulimit)"
+msgstr "资源限制(--ulimit)"
+
+msgid "Resource limits of the container (format: name=soft[:hard])"
+msgstr "容器的资源限制（格式：name=soft[:hard]）"
+
+msgid "Invalid ulimit \"%s\": use name=soft[:hard], for example nofile=65536:65536."
+msgstr "ulimit “%s” 无效：请使用 name=soft[:hard]，例如 nofile=65536:65536。"
+
+msgid "MAC address(--mac-address)"
+msgstr "MAC 地址(--mac-address)"
+
+msgid "Fixed MAC address of the container on its network"
+msgstr "容器在其网络中使用的固定 MAC 地址"
+
+msgid "Init process(--init)"
+msgstr "初始化进程(--init)"
+
+msgid "Run an init process inside the container that forwards signals and reaps zombie processes"
+msgstr "在容器内运行 init 进程，用于转发信号并回收僵尸进程"
+
+msgid "Read-only root filesystem(--read-only)"
+msgstr "只读根文件系统(--read-only)"
+
+msgid "Mount the root filesystem of the container as read-only"
+msgstr "以只读方式挂载容器的根文件系统"

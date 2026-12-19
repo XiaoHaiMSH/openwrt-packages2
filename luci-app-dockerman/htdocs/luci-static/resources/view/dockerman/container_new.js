@@ -76,6 +76,27 @@ function quoteArgs(list) {
 	}).join(' ');
 }
 
+/* --shm-size: a number with an optional unit, like the memory fields */
+const SHM_PATTERN = /^\d+(\.\d+)?\s*[bkmgtp]?i?[bB]?$/i;
+
+/* --ulimit name=soft[:hard] -> [{Name, Soft, Hard}]; entries that do not parse are returned in `bad` */
+function parseUlimits(val) {
+	const items = (Array.isArray(val) ? val : (val ? [val] : []))
+		.filter(x => typeof x === 'string' && x.trim().length > 0)
+		.map(x => x.trim());
+	const list = [], bad = [];
+	for (const item of items) {
+		const m = item.match(/^([a-z]+)=(-?\d+)(?::(-?\d+))?$/);
+		if (!m) {
+			bad.push(item);
+			continue;
+		}
+		const soft = parseInt(m[2], 10);
+		list.push({ Name: m[1], Soft: soft, Hard: m[3] !== undefined ? parseInt(m[3], 10) : soft });
+	}
+	return { list, bad };
+}
+
 /* options of "docker run" that this form cannot express */
 const RUN_FLAGS = new Set(['detach', 'interactive', 'tty', 'privileged', 'publish-all', 'rm', 'init',
 	'read-only', 'oom-kill-disable', 'no-healthcheck', 'quiet', 'sig-proxy', 'disable-content-trust']);
@@ -200,7 +221,8 @@ function parseDockerRunCommand(text, ctx) {
 		volume: [], publish: [], command: '', hostname: '', publish_all: 0, device: [], tmpfs: [],
 		sysctl: [], cap_add: [], cpus: '', cpu_period: '', cpu_quota: '', cpu_shares: '', memory: '',
 		memory_reservation: 0, blkio_weight: '', log_opt: [], log_driver: '',
-		entrypoint: '', workdir: '', label: [], add_host: [], cap_drop: [], security_opt: [], auto_remove: 0
+		entrypoint: '', workdir: '', label: [], add_host: [], cap_drop: [], security_opt: [], auto_remove: 0,
+		cgroupns: '', pid: '', shm_size: '', ulimit: [], mac_address: '', init: 0, read_only: 0
 	};
 	const ignored = [];
 	const notes = [];
@@ -283,7 +305,9 @@ function parseDockerRunCommand(text, ctx) {
 		case 'publish-all': v.publish_all = val === 'false' ? 0 : 1; break;
 		case 'detach': case 'quiet': case 'sig-proxy': case 'disable-content-trust': break;
 		case 'rm': v.auto_remove = val === 'false' ? 0 : 1; break;
-		case 'init': case 'read-only': case 'oom-kill-disable': case 'no-healthcheck':
+		case 'init': v.init = val === 'false' ? 0 : 1; break;
+		case 'read-only': v.read_only = val === 'false' ? 0 : 1; break;
+		case 'oom-kill-disable': case 'no-healthcheck':
 			ignored.push(`--${opt}`); break;
 		case 'pull': if (val === 'always') v.pull = 1; break;
 		case 'restart': {
@@ -334,6 +358,25 @@ function parseDockerRunCommand(text, ctx) {
 		case 'sysctl': v.sysctl.push(val); break;
 		case 'cap-add': v.cap_add.push(val); break;
 		case 'cap-drop': v.cap_drop.push(val); break;
+		case 'shm-size': v.shm_size = val; break;
+		case 'ulimit': v.ulimit.push(val); break;
+		case 'mac-address': v.mac_address = val; break;
+		case 'cgroupns':
+			if (val === 'host' || val === 'private') {
+				v.cgroupns = val;
+			} else {
+				ignored.push(`--cgroupns ${val}`);
+				notes.push(_('Cgroup namespace mode "%s" is not supported by this form.').format(val));
+			}
+			break;
+		case 'pid':
+			if (val === 'host') {
+				v.pid = 'host';
+			} else {
+				ignored.push(`--pid ${val}`);
+				notes.push(_('PID namespace mode "%s" is not supported by this form: only "host" is.').format(val));
+			}
+			break;
 		case 'entrypoint': v.entrypoint = val; break;
 		case 'workdir': v.workdir = val; break;
 		case 'label': v.label.push(String(val).includes('=') ? val : val + '='); break;
@@ -625,6 +668,18 @@ return dm2.dv.extend({
 				security_opt: hostConfig.SecurityOpt || [],
 				add_host: hostConfig.ExtraHosts || [],
 				auto_remove: hostConfig.AutoRemove ? 1 : 0,
+				cgroupns: hostConfig.CgroupnsMode === 'host' ? 'host' : '',
+				pid: hostConfig.PidMode === 'host' ? 'host' : '',
+				init: hostConfig.Init === true ? 1 : 0,
+				read_only: hostConfig.ReadonlyRootfs === true ? 1 : 0,
+				ulimit: (hostConfig.Ulimits || []).map(u => `${u.Name}=${u.Soft}:${u.Hard}`),
+				shm_size: (() => {
+					const bytes = hostConfig.ShmSize;
+					if (!bytes || bytes === 67108864) return ''; // 64 MiB is docker's default
+					for (const [unit, mult] of [['g', 2 ** 30], ['m', 2 ** 20], ['k', 2 ** 10]])
+						if (bytes % mult === 0) return `${bytes / mult}${unit}`;
+					return String(bytes);
+				})(),
 				entrypoint: (() => {
 					const img = this.duplicateImageConfig || {};
 					const ep = c.Config?.Entrypoint;
@@ -664,7 +719,7 @@ return dm2.dv.extend({
 			/* options under "Advanced" are ignored on save while it is off: switch it on if the copy needs any */
 			const adv = containerData.container;
 			const advancedKeys = ['hostname', 'publish_all', 'device', 'tmpfs', 'sysctl', 'cap_add', 'cap_drop', 'security_opt',
-				'add_host', 'auto_remove', 'entrypoint', 'workdir', 'label', 'cpus', 'cpu_period', 'cpu_quota', 'cpu_shares',
+				'add_host', 'auto_remove', 'cgroupns', 'pid', 'shm_size', 'ulimit', 'mac_address', 'init', 'read_only', 'entrypoint', 'workdir', 'label', 'cpus', 'cpu_period', 'cpu_quota', 'cpu_shares',
 				'memory', 'memory_reservation', 'blkio_weight', 'log_opt', 'log_driver'];
 			const hasValue = (val) => Array.isArray(val) ? val.length > 0 : (val !== '' && val != null && val !== 0 && val !== '0');
 			adv.advanced = advancedKeys.some(k => hasValue(adv[k])) ? 1 : 0;
@@ -682,13 +737,12 @@ return dm2.dv.extend({
 
 		let o;
 
-		o = s.option(form.DummyValue, '_import', _('Import'),
-			_('Fill in this form from an existing "docker run" or "docker create" command line'));
+		o = s.option(form.DummyValue, '_import', _('Parse CLI'));
 		o.rmempty = true;
 		o.cfgvalue = () => E('button', {
 			'class': 'cbi-button cbi-button-action',
 			'click': ui.createHandlerFn(view, () => view.showImportDialog(network_list))
-		}, [_('Import from docker run command')]);
+		}, [_('docker run command')]);
 
 		o = s.option(form.Value, 'name', _('Container Name'),
 			_('Name of the container that can be selected during container creation'));
@@ -1207,6 +1261,67 @@ return dm2.dv.extend({
 		o.default = 0;
 		o.depends('advanced', 1);
 
+		o = s.option(form.ListValue, 'cgroupns', _('Cgroup namespace(--cgroupns)'),
+			_('Cgroup namespace mode of the container. "host" gives access to the cgroup hierarchy of the host'));
+		o.rmempty = true;
+		o.value('', _('Default'));
+		o.value('host', 'host');
+		o.value('private', 'private');
+		o.default = '';
+		o.depends('advanced', 1);
+
+		o = s.option(form.ListValue, 'pid', _('PID namespace(--pid)'),
+			_('"host" shares the process ID namespace of the host with the container'));
+		o.rmempty = true;
+		o.value('', _('Default'));
+		o.value('host', 'host');
+		o.default = '';
+		o.depends('advanced', 1);
+
+		o = s.option(form.Value, 'shm_size', _('Shared memory size(--shm-size)'),
+			_('Size of /dev/shm (format: <number>[<unit>], unit can be b, k, m or g). Docker\'s default is 64m'));
+		o.rmempty = true;
+		o.placeholder = '1g';
+		o.depends('advanced', 1);
+		o.validate = function(section_id, value) {
+			if (!value) return true;
+			return SHM_PATTERN.test(String(value).trim()) ? true
+				: _('Invalid shared memory size "%s": use a number with an optional unit (b, k, m or g).').format(value);
+		};
+
+		o = s.option(form.DynamicList, 'ulimit', _('Ulimits(--ulimit)'),
+			_('Resource limits of the container (format: name=soft[:hard])'));
+		o.rmempty = true;
+		o.placeholder = 'nofile=65536:65536';
+		o.depends('advanced', 1);
+		o.validate = function(section_id, value) {
+			const bad = parseUlimits(value).bad;
+			return bad.length ? _('Invalid ulimit "%s": use name=soft[:hard], for example nofile=65536:65536.').format(bad[0]) : true;
+		};
+
+		o = s.option(form.Value, 'mac_address', _('MAC address(--mac-address)'),
+			_('Fixed MAC address of the container on its network'));
+		o.rmempty = true;
+		o.datatype = 'macaddr';
+		o.placeholder = '02:42:ac:11:00:02';
+		o.depends('advanced', 1);
+
+		o = s.option(form.Flag, 'init', _('Init process(--init)'),
+			_('Run an init process inside the container that forwards signals and reaps zombie processes'));
+		o.rmempty = true;
+		o.disabled = 0;
+		o.enabled = 1;
+		o.default = 0;
+		o.depends('advanced', 1);
+
+		o = s.option(form.Flag, 'read_only', _('Read-only root filesystem(--read-only)'),
+			_('Mount the root filesystem of the container as read-only'));
+		o.rmempty = true;
+		o.disabled = 0;
+		o.enabled = 1;
+		o.default = 0;
+		o.depends('advanced', 1);
+
 		o = s.option(form.Value, 'cpus', _('CPUs'),
 			_('Number of CPUs. Number is a fractional number. 0.000 means no limit'));
 		o.rmempty = true;
@@ -1301,8 +1416,7 @@ return dm2.dv.extend({
 			'class': 'cbi-input-textarea',
 			'rows': 8,
 			'style': 'width: 100%; font-family: monospace;',
-			'spellcheck': 'false',
-			'placeholder': 'docker run -d --name web -p 8080:80 nginx:latest'
+			'spellcheck': 'false'
 		});
 		const error = E('p', { 'class': 'alert-message warning', 'style': 'display: none;' });
 
@@ -1340,7 +1454,7 @@ return dm2.dv.extend({
 		const view = this;
 		const values = parsed.values;
 		const advancedKeys = ['hostname', 'publish_all', 'device', 'tmpfs', 'sysctl', 'cap_add', 'cap_drop', 'security_opt',
-			'add_host', 'auto_remove', 'entrypoint', 'workdir', 'label', 'cpus', 'cpu_period', 'cpu_quota', 'cpu_shares',
+			'add_host', 'auto_remove', 'cgroupns', 'pid', 'shm_size', 'ulimit', 'mac_address', 'init', 'read_only', 'entrypoint', 'workdir', 'label', 'cpus', 'cpu_period', 'cpu_quota', 'cpu_shares',
 			'memory', 'memory_reservation', 'blkio_weight', 'log_opt', 'log_driver'];
 		const isSet = (val) => Array.isArray(val) ? val.length > 0 : !!val;
 
@@ -1437,6 +1551,12 @@ return dm2.dv.extend({
 						SecurityOpt: asList(get('security_opt')),
 						ExtraHosts: asList(get('add_host')),
 						AutoRemove: toBool(get('auto_remove')),
+						CgroupnsMode: get('cgroupns') || undefined,
+						PidMode: get('pid') || undefined,
+						ShmSize: shmRaw ? view.parseMemory(String(shmRaw).trim()) : undefined,
+						Ulimits: ulimits.list.length ? ulimits.list : undefined,
+						Init: toBool(get('init')) || undefined,
+						ReadonlyRootfs: toBool(get('read_only')) || undefined,
 						CpuPeriod: toInt(get('cpu_period')),
 						CpuQuota: toInt(get('cpu_quota')),
 						NanoCPUs: toFloat(get('cpus')) * (10 ** 9),
@@ -1510,6 +1630,7 @@ return dm2.dv.extend({
 					NetworkingConfig: {
 						EndpointsConfig: { [network]: { 
 							IPAMConfig: { IPv4Address: get('ipv4') || null, IPv6Address: get('ipv6') || null },
+							MacAddress: get('mac_address') || undefined,
 							Aliases: network_aliases ? network_aliases.split(',').map(a => a.trim()).filter(Boolean) : null
 						} },
 					}
@@ -1601,6 +1722,14 @@ return dm2.dv.extend({
 
 				if (!name)
 					return Promise.reject(new Error(_('No name specified.')));
+
+				const shmRaw = get('shm_size');
+				if (shmRaw && !SHM_PATTERN.test(String(shmRaw).trim()))
+					return Promise.reject(new Error(_('Invalid shared memory size "%s": use a number with an optional unit (b, k, m or g).').format(shmRaw)));
+
+				const ulimits = parseUlimits(get('ulimit'));
+				if (ulimits.bad.length)
+					return Promise.reject(new Error(_('Invalid ulimit "%s": use name=soft[:hard], for example nofile=65536:65536.').format(ulimits.bad[0])));
 
 				if (toBool(get('auto_remove')) && get('restart_policy') && get('restart_policy') !== 'no')
 					return Promise.reject(new Error(_('Auto remove cannot be combined with a restart policy: set the restart policy to "No".')));

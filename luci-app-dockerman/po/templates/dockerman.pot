@@ -2471,6 +2471,9 @@ msgstr ""
 msgid "Port mapping \"%s\" was skipped: %s."
 msgstr ""
 
+msgid "A seccomp profile file cannot be read here: \"%s\" was skipped."
+msgstr ""
+
 msgid "Log driver \"%s\" is not available in this form and was ignored."
 msgstr ""
 
@@ -2507,25 +2510,10 @@ msgstr ""
 msgid "Mount options that this form does not offer were dropped: %s."
 msgstr ""
 
-msgid "Fill in this form from an existing \"docker run\" or \"docker create\" command line"
+msgid "Parse CLI"
 msgstr ""
 
-msgid "Import from docker run command"
-msgstr ""
-
-msgid "Paste a \"docker run\" or \"docker create\" command. The values found in it replace the current content of the form."
-msgstr ""
-
-msgid "The form was filled in from the command."
-msgstr ""
-
-msgid "The form was filled in from the command. Please check the following points:"
-msgstr ""
-
-msgid "Options that this form does not support and that were ignored:"
-msgstr ""
-
-msgid "A seccomp profile file cannot be read here: \"%s\" was skipped."
+msgid "docker run command"
 msgstr ""
 
 msgid "Entrypoint(--entrypoint)"
@@ -2570,5 +2558,77 @@ msgstr ""
 msgid "Delete the container as soon as it stops. Cannot be combined with a restart policy"
 msgstr ""
 
+msgid "Import from docker run command"
+msgstr ""
+
+msgid "Paste a \"docker run\" or \"docker create\" command. The values found in it replace the current content of the form."
+msgstr ""
+
+msgid "The form was filled in from the command."
+msgstr ""
+
+msgid "The form was filled in from the command. Please check the following points:"
+msgstr ""
+
+msgid "Options that this form does not support and that were ignored:"
+msgstr ""
+
 msgid "Auto remove cannot be combined with a restart policy: set the restart policy to \"No\"."
+msgstr ""
+
+msgid "Cgroup namespace(--cgroupns)"
+msgstr ""
+
+msgid "Cgroup namespace mode of the container. \"host\" gives access to the cgroup hierarchy of the host"
+msgstr ""
+
+msgid "PID namespace(--pid)"
+msgstr ""
+
+msgid "\"host\" shares the process ID namespace of the host with the container"
+msgstr ""
+
+msgid "Cgroup namespace mode \"%s\" is not supported by this form."
+msgstr ""
+
+msgid "PID namespace mode \"%s\" is not supported by this form: only \"host\" is."
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Shared memory size(--shm-size)"
+msgstr ""
+
+msgid "Size of /dev/shm (format: <number>[<unit>], unit can be b, k, m or g). Docker's default is 64m"
+msgstr ""
+
+msgid "Invalid shared memory size \"%s\": use a number with an optional unit (b, k, m or g)."
+msgstr ""
+
+msgid "Ulimits(--ulimit)"
+msgstr ""
+
+msgid "Resource limits of the container (format: name=soft[:hard])"
+msgstr ""
+
+msgid "Invalid ulimit \"%s\": use name=soft[:hard], for example nofile=65536:65536."
+msgstr ""
+
+msgid "MAC address(--mac-address)"
+msgstr ""
+
+msgid "Fixed MAC address of the container on its network"
+msgstr ""
+
+msgid "Init process(--init)"
+msgstr ""
+
+msgid "Run an init process inside the container that forwards signals and reaps zombie processes"
+msgstr ""
+
+msgid "Read-only root filesystem(--read-only)"
+msgstr ""
+
+msgid "Mount the root filesystem of the container as read-only"
 msgstr ""
